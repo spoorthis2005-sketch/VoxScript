@@ -1,0 +1,29 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+node_modules/
+dist/
+*.db
+*.sqlite*
+*.wav
+*.webm
+.DS_Store
+# Environment files
+.env.*
+!.env.example
+
+# Python testing
+.pytest_cache/
+
+# Local audio and temporary files
+*.mp3
+*.m4a
+*.ogg
+uploads/
+temp/
+
+# IDE
+.vscode/
+.idea/

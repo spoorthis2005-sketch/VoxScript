@@ -1,0 +1,4 @@
+- Build and preserve VoxScript as a modular FastAPI and React application.
+- Use PostgreSQL for production and SQLite only for local tests.
+- Never add fake transcription output or paid transcription APIs.
+- Keep environment secrets in .env files and never commit credentials.
