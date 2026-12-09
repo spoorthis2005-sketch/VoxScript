@@ -223,8 +223,14 @@ export function useRecorder() {
 
       streamRef.current = stream
 
+      // Use the production WebSocket URL when deployed.
+      const apiUrl = import.meta.env.VITE_API_URL
+
       const baseUrl = (
-        import.meta.env.VITE_WS_URL || 'ws://127.0.0.1:8000'
+        import.meta.env.VITE_WS_URL ||
+        (apiUrl
+          ? apiUrl.replace(/^http/, 'ws')
+          : 'ws://127.0.0.1:8001')
       ).replace(/\/$/, '')
 
       const socket = new WebSocket(`${baseUrl}/ws/transcribe`)
@@ -480,7 +486,6 @@ export function useRecorder() {
 
       socket.send(JSON.stringify({ action: 'stop' }))
 
-      // Do not leave the interface waiting forever for a final response.
       stopTimeoutRef.current = window.setTimeout(() => {
         if (!finalReceivedRef.current) {
           updateError(
