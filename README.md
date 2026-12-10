@@ -83,9 +83,9 @@ docker compose up --build
 
 Frontend: https://vox-script-two.vercel.app
 
-Backend: http://localhost:8000
+Backend: https://voxscript-backend-9xig.onrender.com/
 
-Swagger: https://YOUR-RENDER-URL/docs
+Swagger: https://voxscript-backend-9xig.onrender.com/docs
 
 ## Environment variables
 
