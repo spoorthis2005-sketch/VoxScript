@@ -1,13 +1,14 @@
 # VoxScript
 
-VoxScript is a real-time multilingual speech-to-text application for English, Hindi, and Hindi-English code-switching. It uses MediaRecorder in the browser, a FastAPI WebSocket pipeline, SQLAlchemy/PostgreSQL, and the open-source Faster-Whisper model.
+VoxScript is a real-time multilingual speech-to-text application that converts spoken audio into text in English, Hindi, and Hindi-English mixed speech. It uses browser-based MediaRecorder, a React frontend, a FastAPI WebSocket backend, Google Gemini Live for transcription, and SQLAlchemy with PostgreSQL for persistent transcription history.
 
 ## Features
 
 - Near-real-time browser microphone recording
-- Chunked Whisper transcription with automatic language detection
+- Live speech transcription powered by Google Gemini Live
+- English, Hindi, and Hindi-English mixed-language support
+- WebSocket-based communication between frontend and backend
 - Separate partial and finalized text updates
-- English, Hindi, and mixed-language support
 - PostgreSQL transcription CRUD, search, language filtering, sorting, and pagination
 - Real database-backed dashboard statistics
 - Copy, clear, save, edit, delete, and TXT download workflows
@@ -16,25 +17,27 @@ VoxScript is a real-time multilingual speech-to-text application for English, Hi
 ## Architecture
 
 ```text
-Browser / React + WebSocket
+Browser / React + MediaRecorder
           |
           v
 FastAPI REST + WebSocket API
           |
-Faster-Whisper (off the async event loop)
+          v
+Google Gemini Live API
           |
+          v
 PostgreSQL / SQLAlchemy
 ```
 
-The backend maintains one Whisper model instance and one transcription executor. Audio chunks are decoded with FFmpeg and submitted to Whisper. The WebSocket merges overlapping chunk transcripts using word suffix/prefix overlap rather than blindly concatenating results.
+The frontend captures microphone audio using MediaRecorder and communicates with the FastAPI backend through WebSockets. The backend manages the transcription pipeline using Google Gemini Live and stores finalized transcription records in PostgreSQL.
 
 ## Prerequisites
 
 - Windows PowerShell
 - Node.js 20+
-- Python 3.11 recommended (Python 3.14 is supported by some wheel builds but 3.11 is preferred)
-- FFmpeg
+- Python 3.11 recommended
 - PostgreSQL 16+ or Docker Desktop
+- Google Gemini API key
 
 ## Windows setup without Docker
 
@@ -50,8 +53,7 @@ npm run dev
 # In a second terminal, backend
 cd C:\Users\Spoorthi\OneDrive\Desktop\voicetotext\backend
 py -3.11 -m venv .venv
-# If py -3.11 is unavailable, use the selected VS Code Python environment:
-# .\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
@@ -59,46 +61,43 @@ python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Create PostgreSQL database and role:
+Create a PostgreSQL database and role:
 
 ```powershell
-# From a PostgreSQL-enabled terminal
 createdb -U postgres voxscript
 ```
 
-Set `DATABASE_URL` in `backend/.env`, for example:
+Configure the database connection and Gemini API credentials in `backend/.env`, using the variable names from `backend/.env.example`.
 
-```env
-DATABASE_URL=postgresql+psycopg://voxscriptt:change-me@localhost:5433/voxscript
-```
+Keep API keys private. Never commit `.env` files or expose credentials in the repository.
 
 ## Docker setup
 
 ```powershell
 cd C:\Users\Spoorthi\OneDrive\Desktop\voicetotext
 Copy-Item .env.example .env
-# Replace change-me in .env before starting
+# Configure the required environment variables before starting
 docker compose up --build
 ```
 
-Frontend: https://vox-script-two.vercel.app
+## Live application
 
-Backend: https://voxscript-backend-9xig.onrender.com/
-
-Swagger: https://voxscript-backend-9xig.onrender.com/docs
+- Frontend: https://vox-script-two.vercel.app
+- Backend: https://voxscript-backend-9xig.onrender.com/
+- Swagger documentation: https://voxscript-backend-9xig.onrender.com/docs
 
 ## Environment variables
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `DATABASE_URL` | PostgreSQL SQLAlchemy URL | local PostgreSQL URL |
-| `CORS_ORIGINS` | Comma-separated allowed frontend origins | `http://localhost:5173` |
-| `WHISPER_MODEL` | Faster-Whisper model size | `small` |
-| `WHISPER_DEVICE` | CPU or GPU device | `cpu` |
-| `WHISPER_COMPUTE_TYPE` | Inference precision | `int8` |
-| `AUDIO_CHUNK_SECONDS` | Intended frontend chunk duration | `5` |
-| `OVERLAP_SECONDS` | Overlap context target | `1` |
-| `MAX_CHUNK_BYTES` | Maximum WebSocket audio chunk | `2000000` |
+Configure backend environment variables using `backend/.env.example`.
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | SQLAlchemy database connection URL |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `GEMINI_API_KEY` | Google Gemini API authentication |
+| `AUDIO_CHUNK_SECONDS` | Intended frontend audio chunk duration |
+| `OVERLAP_SECONDS` | Audio overlap context target |
+| `MAX_CHUNK_BYTES` | Maximum WebSocket audio chunk size |
 
 Frontend variables:
 
@@ -107,7 +106,7 @@ VITE_API_URL=http://localhost:8000
 VITE_WS_URL=ws://localhost:8000
 ```
 
-For GPU inference use `WHISPER_DEVICE=cuda` and install a compatible NVIDIA CUDA runtime, plus a compatible compute type such as `float16`.
+For production, configure the frontend API and WebSocket URLs to point to the deployed backend. Use `wss://` for secure production WebSocket connections.
 
 ## Database migrations
 
@@ -120,7 +119,8 @@ python -m alembic upgrade head
 ```
 
 The Docker backend applies migrations before starting the API.
-For a database whose tables were already created by the previous application startup behavior, run `python -m alembic stamp head` once instead of `upgrade head`, but only if its schema matches the existing migration.
+
+For an existing database whose schema was created by previous application startup behavior, run `python -m alembic stamp head` only if its schema matches the existing migration.
 
 ## API
 
@@ -133,7 +133,7 @@ For a database whose tables were already created by the previous application sta
 - `DELETE /api/transcriptions/{id}`
 - `WS /ws/transcribe`
 
-The WebSocket accepts binary MediaRecorder chunks and JSON `{ "action": "stop" }`. It emits `partial`, `final`, `status`, and `error` JSON messages. Audio is not retained on disk after chunk processing.
+The WebSocket accepts binary MediaRecorder audio chunks and JSON `{ "action": "stop" }`. It emits `partial`, `final`, `status`, and `error` JSON messages.
 
 ## Testing
 
@@ -145,53 +145,53 @@ cd ..\frontend
 npm run build
 ```
 
-Backend tests cover health, CRUD, validation, pagination, statistics, transcript overlap merging, and WebSocket stop behavior.
+Backend tests cover health, CRUD, validation, pagination, statistics, transcript processing, and WebSocket behavior.
 
 ## Deployment
 
 ### Database
 
-Create a managed PostgreSQL database on Neon or another provider. Copy its SSL-enabled SQLAlchemy URL into `DATABASE_URL` on the backend host.
+Create a managed PostgreSQL database on Neon or another provider. Configure its SQLAlchemy connection URL in `DATABASE_URL` on the backend host.
 
 ### Backend
 
-Deploy `backend/` to Render or Railway with:
+Deploy the backend to Render or Railway with:
 
-- Docker build
+- Docker deployment
 - Port `8000`
 - Health check `/health`
 - WebSocket support enabled
-- Minimum recommended resources: 4 CPU cores and 4 GB RAM for `small`; 8 GB RAM is safer for concurrent or GPU-free use
-- Persistent or adequately fast disk for the Whisper model cache
-- Environment variables from `.env.example`
+- Environment variables configured securely on the hosting platform
+- Production PostgreSQL connection
+- Gemini API credentials configured as environment variables
 
-Set production `CORS_ORIGINS` to the exact Vercel URL. Set `WHISPER_MODEL=small`, `WHISPER_DEVICE=cpu`, and `WHISPER_COMPUTE_TYPE=int8` as the initial deployment profile.
+Set production `CORS_ORIGINS` to the exact deployed Vercel frontend URL.
 
 ### Frontend
 
-Deploy `frontend/` to Vercel. Set `VITE_API_URL` to the public backend HTTPS URL and `VITE_WS_URL` to `wss://` matching the backend host.
+Deploy `frontend/` to Vercel.
 
-Vercel only serves the React application. Faster-Whisper must run on a persistent backend host because it requires substantial memory and native runtime support.
+Configure:
+
+- `VITE_API_URL` with the public backend HTTPS URL
+- `VITE_WS_URL` with the backend secure WebSocket URL (`wss://`)
+
+Vercel serves the React frontend, while the backend handles API requests, WebSocket communication, Gemini Live transcription, and database operations.
 
 ## GitHub
 
 ```powershell
-cd C:\Users\Spoorthi\OneDrive\Desktop\voicetotext
-git init
-git add .
-git commit -m "Build VoxScript full-stack speech-to-text platform"
-git branch -M main
-git remote add origin https://github.com/<username>/voxscript.git
-git push -u origin main
+git add README.md
+git commit -m "Update README for Gemini Live transcription"
+git push -u origin feature/update-gemini-readme
 ```
 
-Create a repository first in GitHub, then use its HTTPS or SSH remote URL.
+Create a pull request from `feature/update-gemini-readme` into `main`.
 
 ## Known limitations
 
-- Chunked Whisper transcription is a practical near-real-time implementation, not native word-by-word streaming.
-- Accuracy is affected by noisy microphones and very short chunks.
-- The first startup may download the selected model and require network access.
-- Free serverless hosts usually do not have enough memory and disk to reliably run Whisper.
-- Browser MediaRecorder support and MIME selection vary by browser.
+- Transcription quality depends on microphone quality, background noise, and speech clarity.
+- Partial transcription results may change before the final result is produced.
+- Browser MediaRecorder support and audio MIME types vary by browser.
+- Network connectivity and Gemini API availability affect transcription responsiveness.
 - Audio retention is disabled; no permanent audio files are stored.
