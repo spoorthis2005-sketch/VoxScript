@@ -195,3 +195,22 @@ Create a repository first in GitHub, then use its HTTPS or SSH remote URL.
 - Free serverless hosts usually do not have enough memory and disk to reliably run Whisper.
 - Browser MediaRecorder support and MIME selection vary by browser.
 - Audio retention is disabled; no permanent audio files are stored.
+## Live Deployment
+
+VoxScript is deployed and accessible online.
+
+- **Frontend:** https://vox-script-two.vercel.app
+- **Backend API:** https://voxscript-backend-9xig.onrender.com
+- **API Documentation:** https://voxscript-backend-9xig.onrender.com/docs
+- **Database:** Neon PostgreSQL
+
+### Production Services
+
+| Component | Technology | Hosting |
+|---|---|---|
+| Frontend | React + Vite | Vercel |
+| Backend | FastAPI | Render |
+| Database | PostgreSQL | Neon |
+| Speech processing | Google Gemini | Gemini API |
+
+The frontend communicates with the backend through HTTPS REST APIs and a secure WebSocket connection for live transcription.
