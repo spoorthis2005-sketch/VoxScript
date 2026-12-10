@@ -81,11 +81,11 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Frontend: http://localhost:5173
+Frontend: https://vox-script-two.vercel.app
 
 Backend: http://localhost:8000
 
-Swagger: http://localhost:8000/docs
+Swagger: https://YOUR-RENDER-URL/docs
 
 ## Environment variables
 
